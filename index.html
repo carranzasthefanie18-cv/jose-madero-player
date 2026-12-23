@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#08080b" />
+  <title>José Madero — Para Ti</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.json" />
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">NOIR EDITION<strong>José Madero</strong></div>
+      <div class="topbar-actions">
+        <button class="btn" id="btnParaTi" type="button">Para Ti</button>
+        <button class="btn hidden" id="btnBack" type="button">← Álbumes</button>
+      </div>
+    </div>
+
+    <section class="card welcome" id="viewWelcome">
+      <h1>Para ti, mi kiwi</h1>
+      <p id="welcomeText"></p>
+      <button class="btn accent" id="btnEnter" type="button">Entrar al reproductor</button>
+    </section>
+
+    <section id="viewAlbums" class="hidden">
+      <div class="grid" id="albumGrid"></div>
+    </section>
+
+    <section id="viewAlbum" class="hidden">
+      <div class="card">
+        <div class="album-hero">
+          <div class="cover-box" id="albumCover">JM</div>
+          <div>
+            <div class="album-year" id="albumYear"></div>
+            <h2 id="albumTitle"></h2>
+            <p class="album-desc" id="albumDesc"></p>
+          </div>
+        </div>
+        <div id="trackList"></div>
+      </div>
+    </section>
+
+    <section class="card hidden" id="viewParaTi">
+      <h2 class="parati-title">Nuestra dedicatoria</h2>
+      <p class="letter-text" id="letterText"></p>
+
+      <div class="love-stage">
+        <div class="love-toolbar">
+          <span class="love-counter" id="loveCounter">Te amo</span>
+          <div class="love-modes">
+            <button class="btn small active" id="modeRose" type="button">Rosa</button>
+            <button class="btn small" id="modeHeart" type="button">Corazón</button>
+          </div>
+        </div>
+        <canvas id="loveCanvas" width="460" height="360"></canvas>
+      </div>
+
+      <div class="gallery-grid" id="paraTiGallery"></div>
+    </section>
+  </div>
+
+  <!-- Consola inferior estilo metal cepillado -->
+  <div class="qt-dock" id="miniPlayer">
+    <div class="qt-shell">
+      <div class="qt-header" id="openNowPlaying" title="Toca para abrir el tocadiscos">
+        <div class="qt-lights">
+          <span class="qt-dot red"></span>
+          <span class="qt-dot yellow"></span>
+          <span class="qt-dot green"></span>
+        </div>
+        <div class="qt-title-wrap">
+          <span class="qt-title" id="nowTitle">Sin canción seleccionada</span>
+          <span class="qt-sub" id="nowAlbum">Elige un álbum</span>
+        </div>
+        <span class="qt-badge">JM</span>
+      </div>
+
+      <div class="qt-lcd-row">
+        <span class="qt-clock" id="qtClock">00:00:00</span>
+        <div class="qt-scrubber-wrap">
+          <input type="range" class="qt-scrubber" id="seekBar" min="0" max="1000" value="0" step="1" />
+        </div>
+      </div>
+
+      <div class="qt-controls-row">
+        <div class="qt-vol-wrap" title="Volumen">
+          <button class="qt-mute-btn" id="btnMute" type="button" title="Silenciar">🔊</button>
+          <input type="range" class="qt-vol" id="volBar" min="0" max="100" value="100" />
+        </div>
+
+        <div class="qt-transport">
+          <button class="qt-btn" id="btnPrev" type="button" title="Anterior">⏮</button>
+          <button class="qt-btn" id="btnRew" type="button" title="Retroceder 10s">⏪</button>
+          <button class="qt-btn main" id="btnPlay" type="button" title="Reproducir/Pausar">▶</button>
+          <button class="qt-btn" id="btnFwd" type="button" title="Adelantar 10s">⏩</button>
+          <button class="qt-btn" id="btnNext" type="button" title="Siguiente">⏭</button>
+        </div>
+
+        <button class="qt-tv-btn" id="btnOpenNPFromDock" type="button" title="Abrir tocadiscos">VIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vista en pantalla completa estilo tocadiscos / vinilo -->
+  <div class="now-playing hidden" id="nowPlayingModal">
+    <div class="np-inner">
+      <div class="np-top">
+        <button class="np-icon-btn" id="btnCloseNP" type="button" aria-label="Cerrar">⌄</button>
+        <div class="np-badge" id="npAlbumBadge">ÁLBUM</div>
+        <div style="width:36px;"></div>
+      </div>
+
+      <div class="turntable" id="turntable">
+        <div class="turntable-base">
+          <div class="vinyl-disc" id="vinylDisc">
+            <div class="vinyl-label" id="vinylLabel">
+              <span class="vinyl-fallback">JM</span>
+            </div>
+            <div class="vinyl-hole"></div>
+          </div>
+          <div class="tonearm"></div>
+        </div>
+      </div>
+
+      <div class="np-info">
+        <div class="np-title" id="npTitle">Sin canción</div>
+        <div class="np-artist" id="npArtist">José Madero</div>
+      </div>
+
+      <div class="np-progress">
+        <input type="range" id="npSeekBar" min="0" max="1000" value="0" step="1" />
+        <div class="np-times">
+          <span id="npCurrentTime">0:00</span>
+          <span id="npDuration">0:00</span>
+        </div>
+      </div>
+
+      <div class="np-controls">
+        <button class="np-ctrl-btn" id="npPrev" type="button">⏮</button>
+        <button class="np-ctrl-btn np-play-btn" id="npPlay" type="button">▶</button>
+        <button class="np-ctrl-btn" id="npNext" type="button">⏭</button>
+      </div>
+    </div>
+  </div>
+
+  <audio id="audio" preload="metadata"></audio>
+  <script src="script.js"></script>
+</body>
+</html>
