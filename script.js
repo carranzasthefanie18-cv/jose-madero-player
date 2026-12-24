@@ -47,6 +47,9 @@ let lastVolume = 1;
 let currentBlobUrl = null;
 let activeLoadId = 0;
 
+let wheelSelectedIdx = 0;
+let wheelAngleOffset = 0;
+
 function hasValidDuration() {
   return typeof audio.duration === "number" && !Number.isNaN(audio.duration) && Number.isFinite(audio.duration) && audio.duration > 0;
 }
@@ -108,7 +111,9 @@ function renderAlbums() {
   const grid = document.getElementById("albumGrid");
   grid.innerHTML = "";
 
-  if (!APP_DATA.albums || !APP_DATA.albums.length) {
+  const albums = APP_DATA.albums || [];
+  if (!albums.length) {
+    grid.style.display = "";
     grid.innerHTML = `<div class="card" style="grid-column:1/-1;">
       <strong>No se pudo leer data.json</strong>
       <p style="color:var(--muted);margin-top:6px;">Revisa que el servidor local esté encendido (http://localhost:5500).</p>
@@ -116,20 +121,129 @@ function renderAlbums() {
     return;
   }
 
-  APP_DATA.albums.forEach(album => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "album-btn";
-    btn.style.setProperty("--album-color", album.color || "#c81d25");
+  if (wheelSelectedIdx >= albums.length) wheelSelectedIdx = 0;
+
+  grid.style.display = "block";
+  grid.innerHTML = `
+    <div class="wheel-layout">
+      <div class="wheel-stage" id="wheelStage" title="Arrastra o usa la rueda para girar">
+        <div class="wheel-arc-ring"></div>
+      </div>
+      <div class="wheel-inspector" id="wheelInspector"></div>
+    </div>
+  `;
+
+  const stage = document.getElementById("wheelStage");
+  const inspector = document.getElementById("wheelInspector");
+
+  function drawWheel() {
+    stage.querySelectorAll(".wheel-item").forEach(n => n.remove());
+    const stepDeg = 34;
+    const radiusX = 112;
+    const radiusY = 135;
+
+    albums.forEach((album, idx) => {
+      const rel = idx - wheelSelectedIdx;
+      const angleDeg = rel * stepDeg + wheelAngleOffset;
+      const rad = (angleDeg * Math.PI) / 180;
+
+      const x = Math.cos(rad) * radiusX - 66;
+      const y = Math.sin(rad) * radiusY;
+      const dist = Math.abs(rel);
+      const scale = idx === wheelSelectedIdx ? 1.14 : Math.max(0.72, 1 - dist * 0.1);
+      const opacity = dist > 3 ? 0 : Math.max(0.32, 1 - dist * 0.22);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "wheel-item" + (idx === wheelSelectedIdx ? " is-active" : "");
+      btn.style.setProperty("--item-color", album.color || "#c81d25");
+      btn.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+      btn.style.opacity = String(opacity);
+      btn.setAttribute("aria-label", album.title);
+
+      const thumb = album.cover || album.photo;
+      btn.innerHTML = thumb
+        ? `<img src="${encodeURI(thumb)}" alt="${album.title}" />`
+        : `<span style="font-weight:800;">${album.title.slice(0, 2).toUpperCase()}</span>`;
+
+      btn.onclick = () => {
+        wheelSelectedIdx = idx;
+        wheelAngleOffset = 0;
+        setAccent(album.color || "#c81d25");
+        drawWheel();
+        drawInspector();
+      };
+      stage.appendChild(btn);
+    });
+  }
+
+  function drawInspector() {
+    const album = albums[wheelSelectedIdx];
+    setAccent(album.color || "#c81d25");
     const thumb = album.cover || album.photo;
-    btn.innerHTML = `
-      ${thumb ? `<img class="album-thumb" src="${encodeURI(thumb)}" alt="${album.title}" />` : ""}
-      <div class="album-title">${album.title}</div>
-      <div class="album-year">${album.year || ""} · ${(album.tracks || []).length} pistas</div>
+    const tracks = album.tracks || [];
+
+    inspector.innerHTML = `
+      <div class="wheel-card">
+        ${thumb ? `<img class="wheel-cover" src="${encodeURI(thumb)}" alt="${album.title}" />` : ""}
+        <div class="album-year">${album.year || ""} · ${tracks.length} pistas</div>
+        <h3 class="album-title" style="font-size:20px;margin-top:2px;">${album.title}</h3>
+        <p class="album-desc">${album.desc || ""}</p>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="btn accent" id="wheelOpenAlbum" type="button">Abrir álbum</button>
+          <button class="btn" id="wheelPlayFirst" type="button">▶ Tocar 1ª</button>
+        </div>
+      </div>
+      <div class="wheel-card wheel-tracks">
+        ${tracks.map((t, i) => `<button class="wheel-track-btn" type="button" data-track="${i}">${i + 1}. ${t.title}</button>`).join("")}
+      </div>
     `;
-    btn.onclick = () => openAlbum(album);
-    grid.appendChild(btn);
+
+    document.getElementById("wheelOpenAlbum").onclick = () => openAlbum(album);
+    document.getElementById("wheelPlayFirst").onclick = () => playTrack(album, 0);
+    inspector.querySelectorAll("[data-track]").forEach(el => {
+      el.onclick = () => playTrack(album, Number(el.dataset.track));
+    });
+  }
+
+  let dragging = false;
+  let startY = 0;
+
+  stage.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    startY = e.clientY;
+    stage.setPointerCapture?.(e.pointerId);
   });
+
+  stage.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    wheelAngleOffset = (e.clientY - startY) * 0.25;
+    drawWheel();
+  });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    const shift = Math.round(-wheelAngleOffset / 28);
+    wheelSelectedIdx = Math.max(0, Math.min(albums.length - 1, wheelSelectedIdx + shift));
+    wheelAngleOffset = 0;
+    drawWheel();
+    drawInspector();
+  };
+
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", endDrag);
+
+  stage.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const dir = e.deltaY > 0 ? 1 : -1;
+    wheelSelectedIdx = (wheelSelectedIdx + dir + albums.length) % albums.length;
+    drawWheel();
+    drawInspector();
+  }, { passive: false });
+
+  drawWheel();
+  drawInspector();
 }
 
 function openAlbum(album) {
@@ -226,9 +340,8 @@ async function playTrack(album, idx) {
     await audio.play();
     syncPlayUI(true);
     document.getElementById("nowAlbum").textContent = `${album.title} (${album.year || ""})`;
-  } catch (err) {
+  } catch (_) {
     if (loadId !== activeLoadId) return;
-    // Respaldo directo si fetch falla por cualquier motivo
     releaseBlobUrl();
     audio.src = encodedUrl;
     audio.load();
@@ -420,7 +533,6 @@ btnMute.addEventListener("click", (e) => {
   syncVolumeUI();
 });
 
-/* ===== Animación de palabras en forma de Rosa / Corazón (Para Ti) ===== */
 const LOVE_WORDS = [
   "Te amo", "Je t'aime", "Eu te amo", "I love you", "我爱你", "Ti amo",
   "Ich liebe dich", "愛してる", "사랑해", "T'estimo", "Ik hou van jou", "Jag älskar dig"
